@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tracking Delivery Order - UT</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1><i class="fas fa-truck"></i> Tracking Delivery Order</h1>
+                <p class="subtitle">Universitas Terbuka</p>
+            </div>
+        </header>
+
+        <nav class="nav-menu">
+            <a href="index.html"><i class="fas fa-home"></i> Beranda</a>
+            <a href="stok.html"><i class="fas fa-warehouse"></i> Stok Bahan Ajar</a>
+            <a href="tracking.html" class="active"><i class="fas fa-truck"></i> Tracking DO</a>
+        </nav>
+
+        <main id="app">
+            <!-- Add New DO Section -->
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-plus-circle"></i> Tambah Delivery Order Baru</h3>
+                    <button class="btn btn-secondary" @click="resetForm">
+                        <i class="fas fa-redo"></i> Reset Form
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="filter-grid">
+                        <div class="form-group">
+                            <label>Nomor DO</label>
+                            <input type="text" v-model="formDO.nomorDO" disabled style="background: #f0f0f0; cursor: not-allowed;">
+                        </div>
+
+                        <div class="form-group">
+                            <label>NIM *</label>
+                            <input type="text" v-model="formDO.nim" placeholder="Contoh: 123456789" maxlength="9">
+                            <div v-if="errors.nim" class="form-error">{{ errors.nim }}</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Nama Mahasiswa *</label>
+                            <input type="text" v-model="formDO.nama" placeholder="Contoh: Ahmad Subandi">
+                            <div v-if="errors.nama" class="form-error">{{ errors.nama }}</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Ekspedisi *</label>
+                            <select v-model="formDO.ekspedisi">
+                                <option value="">-- Pilih Ekspedisi --</option>
+                                <option v-for="item in pengirimanList" :key="item.kode" :value="item.kode">
+                                    {{ item.nama }}
+                                </option>
+                            </select>
+                            <div v-if="errors.ekspedisi" class="form-error">{{ errors.ekspedisi }}</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Paket Bahan Ajar *</label>
+                            <select v-model="formDO.paketKode">
+                                <option value="">-- Pilih Paket --</option>
+                                <option v-for="item in paket" :key="item.kode" :value="item.kode">
+                                    {{ item.kode }} - {{ item.nama }}
+                                </option>
+                            </select>
+                            <div v-if="errors.paketKode" class="form-error">{{ errors.paketKode }}</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Tanggal Kirim *</label>
+                            <input type="date" v-model="formDO.tanggalKirim">
+                            <div v-if="errors.tanggalKirim" class="form-error">{{ errors.tanggalKirim }}</div>
+                        </div>
+                    </div>
+
+                    <!-- Detail Paket -->
+                    <div v-if="selectedPaket" class="card" style="background: #f8f9fa; margin-top: 20px;">
+                        <h4 style="margin-bottom: 15px; color: #2193b0;">
+                            <i class="fas fa-box"></i> Detail Paket
+                        </h4>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <div class="info-label">Kode Paket</div>
+                                <div class="info-value">{{ selectedPaket.kode }}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Nama Paket</div>
+                                <div class="info-value">{{ selectedPaket.nama }}</div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Total Harga</div>
+                                <div class="info-value" style="color: #28a745;">Rp {{ formatRupiah(selectedPaket.harga) }}</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 15px;">
+                            <strong style="color: #555;">Isi Paket:</strong>
+                            <ul style="margin-top: 10px; margin-left: 20px;">
+                                <li v-for="item in selectedPaket.isi" :key="item" style="margin-bottom: 5px;">
+                                    {{ item }}
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="text-center mt-20">
+                        <button class="btn btn-primary" @click="submitDO" style="padding: 15px 40px; font-size: 1.1em;">
+                            <i class="fas fa-paper-plane"></i> Submit Delivery Order
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tracking List -->
+            <div class="card" style="margin-top: 30px;">
+                <div class="card-header">
+                    <h3><i class="fas fa-list"></i> Daftar Tracking DO</h3>
+                    <div style="color: #666;">Total: {{ Object.keys(tracking).length }} DO</div>
+                </div>
+                <div class="card-body">
+                    <div v-if="Object.keys(tracking).length === 0" class="empty-state">
+                        <i class="fas fa-inbox"></i>
+                        <h3>Belum Ada Data Tracking</h3>
+                        <p>Silakan tambahkan delivery order baru di atas</p>
+                    </div>
+
+                    <div v-for="(data, noDO) in tracking" :key="noDO" class="card" style="margin-bottom: 20px; border: 2px solid #e0e0e0;">
+                        <div style="background: linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%); color: white; padding: 15px; border-radius: 8px 8px 0 0;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <h4 style="margin-bottom: 5px;">
+                                        <i class="fas fa-barcode"></i> {{ noDO }}
+                                    </h4>
+                                    <div style="font-size: 0.9em; opacity: 0.9;">
+                                        {{ data.nama }} (NIM: {{ data.nim }})
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div class="status-badge" style="background: white; color: #2193b0;">
+                                        {{ data.status }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="padding: 20px;">
+                            <div class="info-grid" style="margin-bottom: 20px;">
+                                <div class="info-item">
+                                    <div class="info-label">Ekspedisi</div>
+                                    <div class="info-value">{{ data.ekspedisi }}</div>
+                                </div>
+                                <div class="info-item">
+                                    <div class="info-label">Tanggal Kirim</div>
+                                    <div class="info-value">{{ formatTanggal(data.tanggalKirim) }}</div>
+                                </div>
+                                <div class="info-item">
+                                    <div class="info-label">Paket</div>
+                                    <div class="info-value">{{ data.paket }}</div>
+                                </div>
+                                <div class="info-item">
+                                    <div class="info-label">Total</div>
+                                    <div class="info-value" style="color: #28a745;">Rp {{ formatRupiah(data.total) }}</div>
+                                </div>
+                            </div>
+
+                            <div v-if="data.perjalanan && data.perjalanan.length > 0">
+                                <h4 style="margin-bottom: 15px; color: #2193b0;">
+                                    <i class="fas fa-route"></i> Tracking Perjalanan
+                                </h4>
+                                <div class="timeline">
+                                    <div v-for="(item, index) in data.perjalanan" :key="index" class="timeline-item">
+                                        <div class="timeline-time">{{ item.waktu }}</div>
+                                        <div class="timeline-content">{{ item.keterangan }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2025 Universitas Terbuka - Tugas Praktik 2 STSI4209</p>
+        </footer>
+    </div>
+
+    <script src="js/tracking-app.js"></script>
+</body>
+</html>

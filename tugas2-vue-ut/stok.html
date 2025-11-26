@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stok Bahan Ajar - UT</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1><i class="fas fa-warehouse"></i> Stok Bahan Ajar</h1>
+                <p class="subtitle">Universitas Terbuka</p>
+            </div>
+        </header>
+
+        <nav class="nav-menu">
+            <a href="index.html"><i class="fas fa-home"></i> Beranda</a>
+            <a href="stok.html" class="active"><i class="fas fa-warehouse"></i> Stok Bahan Ajar</a>
+            <a href="tracking.html"><i class="fas fa-truck"></i> Tracking DO</a>
+        </nav>
+
+        <main id="app">
+            <!-- Filter Section -->
+            <div class="filter-section">
+                <h3><i class="fas fa-filter"></i> Filter & Pengaturan</h3>
+                <div class="filter-grid">
+                    <div class="filter-item">
+                        <label for="filterUpbjj">UT Daerah</label>
+                        <select id="filterUpbjj" v-model="filterUpbjj">
+                            <option value="">Semua UT Daerah</option>
+                            <option v-for="upbjj in upbjjList" :key="upbjj" :value="upbjj">{{ upbjj }}</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-item" v-show="filterUpbjj !== ''">
+                        <label for="filterKategori">Kategori Mata Kuliah</label>
+                        <select id="filterKategori" v-model="filterKategori">
+                            <option value="">Semua Kategori</option>
+                            <option v-for="kategori in availableKategoriOptions" :key="kategori" :value="kategori">
+                                {{ kategori }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="filter-item">
+                        <label for="sortBy">Urutkan Berdasarkan</label>
+                        <select id="sortBy" v-model="sortBy">
+                            <option value="">Tanpa Urutan</option>
+                            <option value="judul-asc">Judul (A-Z)</option>
+                            <option value="judul-desc">Judul (Z-A)</option>
+                            <option value="qty-asc">Stok (Terendah)</option>
+                            <option value="qty-desc">Stok (Tertinggi)</option>
+                            <option value="harga-asc">Harga (Termurah)</option>
+                            <option value="harga-desc">Harga (Termahal)</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-item">
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="filterReorder" v-model="filterReorder">
+                            <label for="filterReorder">Hanya Tampilkan Perlu Re-Order</label>
+                        </div>
+                        <small style="color: #666; margin-left: 28px;">
+                            (Stok < Safety atau Stok = 0)
+                        </small>
+                    </div>
+                </div>
+
+                <div class="flex-between" style="margin-top: 15px;">
+                    <button class="btn btn-secondary" @click="resetFilter">
+                        <i class="fas fa-redo"></i> Reset Filter
+                    </button>
+                    <button class="btn btn-primary" @click="showAddForm">
+                        <i class="fas fa-plus"></i> Tambah Bahan Ajar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Statistics -->
+            <div class="info-grid">
+                <div class="info-item">
+                    <div class="info-label">Total Bahan Ajar</div>
+                    <div class="info-value">{{ filteredStok.length }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Stok Aman</div>
+                    <div class="info-value" style="color: #28a745;">{{ countByStatus('aman') }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Stok Menipis</div>
+                    <div class="info-value" style="color: #ffc107;">{{ countByStatus('menipis') }}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Stok Kosong</div>
+                    <div class="info-value" style="color: #dc3545;">{{ countByStatus('kosong') }}</div>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Kode MK</th>
+                            <th>Nama Mata Kuliah</th>
+                            <th>Kategori</th>
+                            <th>UT Daerah</th>
+                            <th>Lokasi Rak</th>
+                            <th>Stok</th>
+                            <th>Safety Stock</th>
+                            <th>Harga</th>
+                            <th>Status</th>
+                            <th>Catatan</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-if="filteredStok.length === 0">
+                            <td colspan="11" class="empty-state">
+                                <i class="fas fa-inbox"></i>
+                                <h3>Tidak ada data</h3>
+                                <p>Tidak ada bahan ajar yang sesuai dengan filter</p>
+                            </td>
+                        </tr>
+                        <tr v-for="item in filteredStok" :key="item.kode">
+                            <td><strong>{{ item.kode }}</strong></td>
+                            <td>{{ item.judul }}</td>
+                            <td>{{ item.kategori }}</td>
+                            <td>{{ item.upbjj }}</td>
+                            <td>{{ item.lokasiRak }}</td>
+                            <td><strong>{{ item.qty }}</strong></td>
+                            <td>{{ item.safety }}</td>
+                            <td>Rp {{ formatRupiah(item.harga) }}</td>
+                            <td>
+                                <span class="status-badge" :class="'status-' + getStatus(item)">
+                                    <i :class="getStatusIcon(item)"></i>
+                                    {{ getStatusText(item) }}
+                                </span>
+                            </td>
+                            <td><span v-html="item.catatanHTML"></span></td>
+                            <td>
+                                <button class="btn btn-warning" @click="editItem(item)" style="padding: 8px 15px; font-size: 0.9em;">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2025 Universitas Terbuka - Tugas Praktik 2 STSI4209</p>
+        </footer>
+    </div>
+
+    <script src="js/stok-app.js"></script>
+</body>
+</html>
